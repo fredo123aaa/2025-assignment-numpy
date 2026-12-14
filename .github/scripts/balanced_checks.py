@@ -14,9 +14,13 @@ def changed_files(base, head):
     if base and set(base) != {'0'}:
         # Validate commit IDs before passing them as revisions.
         for revision in (base, head):
-            if len(revision) != 40 or any(c not in '0123456789abcdef' for c in revision.lower()):
+            if len(revision) != 40 or any(
+                c not in '0123456789abcdef' for c in revision.lower()
+            ):
                 raise ValueError('Expected a full commit SHA')
-        return git('diff', '--name-only', '--diff-filter=ACMR', '-z', base, head).split('\0')
+        return git(
+            'diff', '--name-only', '--diff-filter=ACMR', '-z', base, head
+        ).split('\0')
     return git('ls-files', '-z').split('\0')
 
 
@@ -26,7 +30,9 @@ def validate_file(path):
         return 'python'
     if path.suffix == '.ipynb':
         notebook = json.loads(path.read_text(encoding='utf-8'))
-        if notebook.get('nbformat') != 4 or not isinstance(notebook.get('cells'), list):
+        if notebook.get('nbformat') != 4 or not isinstance(
+            notebook.get('cells'), list
+        ):
             raise ValueError('Expected a version-4 notebook with cells')
         from IPython.core.inputtransformer2 import TransformerManager
         transformer = TransformerManager()
@@ -35,8 +41,12 @@ def validate_file(path):
                 continue
             source = cell.get('source', [])
             source = source if isinstance(source, str) else ''.join(source)
-            # Parse transformed notebook magics/shell commands; never execute them.
-            ast.parse(transformer.transform_cell(source), filename=f'{path}:cell-{i}')
+            # Parse transformed notebook magics/shell commands.
+            # Never execute them.
+            ast.parse(
+                transformer.transform_cell(source),
+                filename=f'{path}:cell-{i}',
+            )
         return 'notebook'
     if path.suffix == '.json':
         json.loads(path.read_text(encoding='utf-8-sig'))
@@ -60,8 +70,14 @@ def main():
         except (SyntaxError, ValueError, UnicodeError) as error:
             # Do not print source lines or values: they may contain secrets.
             line = getattr(error, 'lineno', None)
-            failures.append(f'{name}: {type(error).__name__}' + (f' at line {line}' if line else ''))
-    print(f'Validated {checked} changed Python/notebook/JSON files without executing project code.')
+            failures.append(
+                f'{name}: {type(error).__name__}'
+                + (f' at line {line}' if line else '')
+            )
+    print(
+        f'Validated {checked} changed Python/notebook/JSON files '
+        'without executing project code.'
+    )
     for failure in failures:
         print(failure)
     if failures:
